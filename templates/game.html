@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Побег от Натуралов v2</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #1a0a2e;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            overflow: hidden;
+            touch-action: none;
+        }
+        #gameContainer { position: relative; display: flex; flex-direction: column; align-items: center; }
+        canvas {
+            border: 2px solid #ff69b4;
+            border-radius: 8px;
+            background: #87CEEB;
+        }
+        #ui {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            pointer-events: none;
+        }
+        #ui.active { pointer-events: all; }
+        .screen {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            background: rgba(26,10,46,0.92);
+            padding: 30px 40px;
+            border-radius: 16px;
+            border: 2px solid #ff69b4;
+            color: #fff;
+            text-align: center;
+            min-width: 260px;
+        }
+        .screen.visible { display: flex; }
+        h1 { font-size: 26px; margin-bottom: 4px; color: #ff69b4; }
+        h2 { font-size: 20px; margin-bottom: 12px; color: #ff69b4; }
+        .subtitle { color: #ff99cc; font-size: 14px; margin-bottom: 12px; }
+        .score-display { font-size: 48px; color: #ff69b4; margin: 10px 0; }
+        .label { font-size: 14px; color: #aaa; margin-bottom: 4px; }
+        button {
+            margin: 6px 0;
+            padding: 12px 32px;
+            font-size: 18px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            background: #ff69b4;
+            color: #fff;
+            font-weight: bold;
+            transition: transform 0.1s, background 0.2s;
+            min-width: 180px;
+        }
+        button:hover { background: #ff4da6; }
+        button:active { transform: scale(0.95); }
+        button.secondary { background: #333; }
+        button.secondary:hover { background: #444; }
+        input {
+            padding: 10px;
+            font-size: 16px;
+            border: 2px solid #ff69b4;
+            border-radius: 8px;
+            background: #111;
+            color: #fff;
+            text-align: center;
+            margin: 6px 0;
+            width: 200px;
+            outline: none;
+        }
+        .error-msg { color: #ff4444; font-size: 13px; margin-top: 4px; min-height: 18px; }
+        .logged-in-hint { color: #ff69b4; font-size: 14px; margin: 4px 0; }
+        .btn-small { padding: 8px 20px; font-size: 14px; min-width: 140px; }
+        #hud {
+            position: absolute;
+            top: 10px; left: 10px; right: 10px;
+            display: none;
+            justify-content: space-between;
+            color: #fff;
+            font-size: 16px;
+            font-weight: bold;
+            text-shadow: 1px 1px 3px #000;
+        }
+        #hud.visible { display: flex; }
+        .leaderboard-list {
+            list-style: none;
+            width: 100%;
+            margin: 10px 0;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .leaderboard-list li {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 12px;
+            margin: 3px 0;
+            background: rgba(255,105,180,0.1);
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        .leaderboard-list li:nth-child(1) { color: #ffd700; }
+        .leaderboard-list li:nth-child(2) { color: #c0c0c0; }
+        .leaderboard-list li:nth-child(3) { color: #cd7f32; }
+        .controls-hint { font-size: 12px; color: #888; margin-top: 6px; }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="game"></canvas>
+        <div id="hud">
+            <span id="hudScore">Счёт: 0</span>
+            <span id="hudBest">Рекорд: 0</span>
+        </div>
+        <div id="ui" class="active">
+            <div id="authScreen" class="screen visible">
+                <h1>Побег от Натуралов</h1>
+                <p class="subtitle">Беги, фембой, беги!</p>
+                <div id="loginForm">
+                    <input type="text" id="loginName" placeholder="Ник" maxlength="12">
+                    <input type="password" id="loginPass" placeholder="Пароль">
+                    <div class="error-msg" id="loginError"></div>
+                    <button onclick="doLogin()">Войти</button>
+                    <p style="color:#888;font-size:13px;margin:4px 0">Нет аккаунта?</p>
+                    <button class="secondary btn-small" onclick="showRegister()">Регистрация</button>
+                </div>
+                <div id="registerForm" style="display:none">
+                    <input type="text" id="regName" placeholder="Ник" maxlength="12">
+                    <input type="password" id="regPass" placeholder="Пароль">
+                    <input type="password" id="regPass2" placeholder="Повтори пароль">
+                    <div class="error-msg" id="regError"></div>
+                    <button onclick="doRegister()">Создать</button>
+                    <button class="secondary btn-small" onclick="showLogin()">Назад</button>
+                </div>
+            </div>
+            <div id="menuScreen" class="screen">
+                <h1>Побег от Натуралов</h1>
+                <div class="logged-in-hint">Игрок: <span id="currentUser"></span></div>
+                <div class="controls-hint">
+                    ПК: WASD / Стрелки<br>
+                    Телефон: касание
+                </div>
+                <button onclick="startGame()">Играть</button>
+                <button class="secondary" onclick="showLeaderboard()">Лидерборд</button>
+                <button class="secondary btn-small" onclick="doLogout()">Выйти</button>
+            </div>
+            <div id="gameOverScreen" class="screen">
+                <h2>Тебя поймали!</h2>
+                <div class="label">Счёт (секунд)</div>
+                <div class="score-display" id="finalScore">0</div>
+                <div class="label">Лучший</div>
+                <div style="font-size:24px;color:#ff69b4" id="bestScore">0</div>
+                <button onclick="startGame()">Ещё попытка</button>
+                <button class="secondary" onclick="showMenu()">Меню</button>
+            </div>
+            <div id="leaderboardScreen" class="screen">
+                <h2>Топ фембоев</h2>
+                <ol class="leaderboard-list" id="leaderboardList"></ol>
+                <button class="secondary" onclick="showMenu()">Назад</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+(function() {
+    "use strict";
+
+    /* ----- DOM refs ----- */
+    var canvas = document.getElementById('game');
+    var ctx = canvas.getContext('2d');
+    var ui = document.getElementById('ui');
+    var hud = document.getElementById('hud');
+    var hudScore = document.getElementById('hudScore');
+    var hudBest = document.getElementById('hudBest');
+
+    var W, H;
+    function resize() {
+        W = canvas.width = Math.min(window.innerWidth - 20, 420);
+        H = canvas.height = Math.min(window.innerHeight - 20, 720);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    /* ----- state ----- */
+    var px = 0, py = 0, pw = 34, ph = 44;
+    var enemies = [];
+    var particles = [];
+    var sparkles = [];
+    var score = 0;
+    var bestScore = 0;
+    var gameRunning = false;
+    var spawnTimer = 0;
+    var difficulty = 1;
+    var enemyBaseSpeed = 1.5;
+    var currentUser = '';
+    var frameId = null;
+
+    /* ----- keys ----- */
+    var keys = {};
+    document.addEventListener('keydown', function(e) {
+        var k = e.key;
+        keys[k] = true;
+        keys[k.toLowerCase()] = true;
+        if ('wsadarrowuparrowdownarrowleftarrowright'.indexOf(k.toLowerCase()) !== -1) {
+            e.preventDefault();
+        }
+    });
+    document.addEventListener('keyup', function(e) {
+        var k = e.key;
+        keys[k] = false;
+        keys[k.toLowerCase()] = false;
+    });
+
+    /* ----- pointer ----- */
+    var pointerActive = false;
+    var pointerX = 0, pointerY = 0;
+
+    function canvasXY(clientX, clientY) {
+        var r = canvas.getBoundingClientRect();
+        return { x: clientX - r.left, y: clientY - r.top };
+    }
+
+    canvas.addEventListener('touchstart', function(e) {
+        e.preventDefault();
+        var p = canvasXY(e.touches[0].clientX, e.touches[0].clientY);
+        pointerActive = true; pointerX = p.x; pointerY = p.y;
+    }, { passive: false });
+    canvas.addEventListener('touchmove', function(e) {
+        e.preventDefault();
+        var p = canvasXY(e.touches[0].clientX, e.touches[0].clientY);
+        pointerX = p.x; pointerY = p.y;
+    }, { passive: false });
+    canvas.addEventListener('touchend', function() { pointerActive = false; });
+    canvas.addEventListener('touchcancel', function() { pointerActive = false; });
+
+    canvas.addEventListener('mousemove', function(e) {
+        var p = canvasXY(e.clientX, e.clientY);
+        if (p.x >= 0 && p.x <= W && p.y >= 0 && p.y <= H) {
+            pointerActive = true; pointerX = p.x; pointerY = p.y;
+        }
+    });
+    canvas.addEventListener('mouseleave', function() { pointerActive = false; });
+    canvas.addEventListener('mouseenter', function(e) {
+        var p = canvasXY(e.clientX, e.clientY);
+        if (p.x >= 0 && p.x <= W && p.y >= 0 && p.y <= H) {
+            pointerActive = true; pointerX = p.x; pointerY = p.y;
+        }
+    });
+
+    /* ----- API ----- */
+    function api(path, opts) {
+        opts = opts || {};
+        return fetch(path, {
+            method: opts.method || 'GET',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: opts.body || null
+        }).then(function(r) {
+            return r.json().then(function(d) { return { ok: r.ok, data: d }; });
+        });
+    }
+
+    async function checkAuth() {
+        var r = await api('/api/me');
+        if (r.ok && r.data.user) {
+            currentUser = r.data.user;
+            bestScore = r.data.score || 0;
+            showMenu();
+        } else {
+            showLogin();
+        }
+    }
+
+    function showScreen(id) {
+        var all = document.querySelectorAll('.screen');
+        for (var i = 0; i < all.length; i++) all[i].classList.remove('visible');
+        document.getElementById(id).classList.add('visible');
+        ui.classList.add('active');
+        hud.classList.remove('visible');
+    }
+
+    function showLogin() {
+        document.getElementById('loginForm').style.display = '';
+        document.getElementById('registerForm').style.display = 'none';
+        document.getElementById('loginError').textContent = '';
+        showScreen('authScreen');
+    }
+
+    function showRegister() {
+        document.getElementById('loginForm').style.display = 'none';
+        document.getElementById('registerForm').style.display = '';
+        document.getElementById('regError').textContent = '';
+        showScreen('authScreen');
+    }
+
+    async function doRegister() {
+        var name = document.getElementById('regName').value.trim();
+        var pass = document.getElementById('regPass').value;
+        var pass2 = document.getElementById('regPass2').value;
+        var err = document.getElementById('regError');
+        if (!name) { err.textContent = 'Введите ник'; return; }
+        if (name.length < 2) { err.textContent = 'Минимум 2 символа'; return; }
+        if (!pass) { err.textContent = 'Введите пароль'; return; }
+        if (pass.length < 3) { err.textContent = 'Минимум 3 символа'; return; }
+        if (pass !== pass2) { err.textContent = 'Пароли не совпадают'; return; }
+        var r = await api('/api/register', { method: 'POST', body: JSON.stringify({ username: name, password: pass }) });
+        if (!r.ok) { err.textContent = r.data.error; return; }
+        currentUser = r.data.username;
+        bestScore = 0;
+        showMenu();
+    }
+
+    async function doLogin() {
+        var name = document.getElementById('loginName').value.trim();
+        var pass = document.getElementById('loginPass').value;
+        var err = document.getElementById('loginError');
+        if (!name || !pass) { err.textContent = 'Заполни все поля'; return; }
+        var r = await api('/api/login', { method: 'POST', body: JSON.stringify({ username: name, password: pass }) });
+        if (!r.ok) { err.textContent = r.data.error; return; }
+        currentUser = r.data.username;
+        var me = await api('/api/me');
+        bestScore = (me.ok && me.data.score) || 0;
+        showMenu();
+    }
+
+    async function doLogout() {
+        await api('/api/logout', { method: 'POST', body: '{}' });
+        currentUser = '';
+        bestScore = 0;
+        showLogin();
+    }
+
+    function showMenu() {
+        document.getElementById('currentUser').textContent = currentUser;
+        hudBest.textContent = 'Рекорд: ' + bestScore;
+        showScreen('menuScreen');
+    }
+
+    async function showLeaderboard() {
+        var r = await api('/api/leaderboard');
+        var lb = r.ok ? r.data : [];
+        var list = document.getElementById('leaderboardList');
+        list.innerHTML = '';
+        if (lb.length === 0) {
+            list.innerHTML = '<li style="justify-content:center;color:#666">Пока пусто</li>';
+        } else {
+            for (var i = 0; i < Math.min(lb.length, 10); i++) {
+                var li = document.createElement('li');
+                li.innerHTML = '<span>' + (i+1) + '. ' + lb[i].name + '</span><span>' + lb[i].score + 'с</span>';
+                list.appendChild(li);
+            }
+        }
+        showScreen('leaderboardScreen');
+    }
+
+    /* ----- GAME ----- */
+    function initGame() {
+        px = W / 2;
+        py = H / 2;
+        enemies = [];
+        particles = [];
+        sparkles = [];
+        for (var i = 0; i < 50; i++) {
+            sparkles.push({
+                x: Math.random() * W,
+                y: Math.random() * H,
+                r: Math.random() * 2 + 0.5,
+                sp: Math.random() * 0.4 + 0.1,
+                a: Math.random() * 0.5 + 0.1
+            });
+        }
+        score = 0;
+        enemyBaseSpeed = 1.5;
+        spawnTimer = 0;
+        difficulty = 1;
+        gameRunning = true;
+    }
+
+    /* ----- DRAW FEMBOY ----- */
+    function drawPlayer(x, y) {
+        var t = Date.now() / 300;
+        var bob = Math.abs(Math.sin(t * 4)) * 2;
+        y += bob;
+        var s = Math.min(W, 420) / 420;
+
+        ctx.save();
+        ctx.translate(x, y);
+
+        // tail
+        ctx.strokeStyle = '#ff69b4';
+        ctx.lineWidth = 5 * s;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(8*s, 10*s);
+        ctx.quadraticCurveTo(24*s, -10*s + Math.sin(t)*7*s, 16*s, 20*s + Math.cos(t*1.3)*5*s);
+        ctx.stroke();
+
+        // legs
+        ctx.fillStyle = '#ffded6';
+        ctx.beginPath(); ctx.roundRect(-8*s, 12*s, 6*s, 16*s, 2); ctx.fill();
+        ctx.beginPath(); ctx.roundRect(2*s, 12*s, 6*s, 16*s, 2); ctx.fill();
+
+        // thigh highs
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.roundRect(-8*s, 12*s, 6*s, 8*s, 2); ctx.fill();
+        ctx.beginPath(); ctx.roundRect(2*s, 12*s, 6*s, 8*s, 2); ctx.fill();
+        ctx.fillStyle = '#ff69b4';
+        ctx.fillRect(-8*s, 18*s, 6*s, 2*s);
+        ctx.fillRect(2*s, 18*s, 6*s, 2*s);
+
+        // skirt
+        ctx.fillStyle = '#f5a0c8';
+        ctx.beginPath();
+        ctx.moveTo(-15*s, 4*s); ctx.lineTo(-19*s, 17*s);
+        ctx.lineTo(19*s, 17*s); ctx.lineTo(15*s, 4*s);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#e888b8'; ctx.lineWidth = 1;
+        for (var i = -1; i <= 1; i++) {
+            ctx.beginPath(); ctx.moveTo(i*7*s, 5*s); ctx.lineTo(i*9*s, 15*s); ctx.stroke();
+        }
+
+        // hoodie
+        ctx.fillStyle = '#ff69b4';
+        ctx.beginPath(); ctx.roundRect(-14*s, -12*s, 28*s, 20*s, 5); ctx.fill();
+        ctx.strokeStyle = '#ff4da6'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(0, -10*s); ctx.lineTo(0, 8*s); ctx.stroke();
+        ctx.fillStyle = '#ff4da6';
+        ctx.beginPath(); ctx.roundRect(-14*s, -6*s, 4*s, 5*s, 2); ctx.fill();
+        ctx.beginPath(); ctx.roundRect(10*s, -6*s, 4*s, 5*s, 2); ctx.fill();
+
+        // arms waving
+        var aw = Math.sin(t * 2.5) * 7 * s;
+        ctx.strokeStyle = '#ffded6'; ctx.lineWidth = 4 * s; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-13*s, -4*s); ctx.lineTo(-19*s, -10*s + aw); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(13*s, -4*s); ctx.lineTo(19*s, -10*s - aw); ctx.stroke();
+
+        // head
+        ctx.fillStyle = '#ffded6';
+        ctx.beginPath(); ctx.arc(0, -18*s, 15*s, 0, Math.PI*2); ctx.fill();
+
+        // hair
+        ctx.fillStyle = '#555';
+        ctx.beginPath(); ctx.arc(0, -22*s, 15*s, Math.PI, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(-12*s, -16*s, 4*s, 11*s, -0.2, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(12*s, -16*s, 4*s, 11*s, 0.2, 0, Math.PI*2); ctx.fill();
+
+        // cat ears
+        ctx.fillStyle = '#555';
+        ctx.beginPath(); ctx.moveTo(-12*s, -25*s); ctx.lineTo(-17*s, -36*s); ctx.lineTo(-6*s, -27*s); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(12*s, -25*s); ctx.lineTo(17*s, -36*s); ctx.lineTo(6*s, -27*s); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ff99cc';
+        ctx.beginPath(); ctx.moveTo(-11*s, -26*s); ctx.lineTo(-14*s, -33*s); ctx.lineTo(-7*s, -27*s); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(11*s, -26*s); ctx.lineTo(14*s, -33*s); ctx.lineTo(7*s, -27*s); ctx.closePath(); ctx.fill();
+
+        // eyes
+        var blink = (Math.sin(Date.now()/3000) > 0.95) ? 0.2 : 1;
+        ctx.fillStyle = '#444';
+        ctx.beginPath(); ctx.ellipse(-5*s, -18*s, 3.5*s, 4.5*s*blink, 0, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(5*s, -18*s, 3.5*s, 4.5*s*blink, 0, 0, Math.PI*2); ctx.fill();
+        if (blink > 0.5) {
+            ctx.fillStyle = '#fff';
+            ctx.beginPath(); ctx.arc(-3*s, -20*s, 1.8*s, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.arc(7*s, -20*s, 1.8*s, 0, Math.PI*2); ctx.fill();
+        }
+
+        // blush
+        ctx.fillStyle = 'rgba(255,100,150,0.3)';
+        ctx.beginPath(); ctx.ellipse(-9*s, -14*s, 5*s, 2.5*s, 0, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(9*s, -14*s, 5*s, 2.5*s, 0, 0, Math.PI*2); ctx.fill();
+
+        // mouth
+        ctx.strokeStyle = '#cc6655'; ctx.lineWidth = 1.5 * s;
+        ctx.beginPath(); ctx.arc(0, -13*s, 3*s, 0.2, Math.PI-0.2); ctx.stroke();
+
+        // bell
+        ctx.fillStyle = '#ffd700';
+        ctx.beginPath(); ctx.arc(0, 4*s, 2.5*s, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#333';
+        ctx.beginPath(); ctx.arc(0, 4*s, 0.8*s, 0, Math.PI*2); ctx.fill();
+
+        ctx.restore();
+    }
+
+    /* ----- ENEMIES ----- */
+    function spawnEnemy() {
+        var size = 20 + Math.random() * 16;
+        var edge = Math.floor(Math.random() * 4);
+        var x, y;
+        switch (edge) {
+            case 0: x = Math.random() * W; y = -size; break;
+            case 1: x = Math.random() * W; y = H + size; break;
+            case 2: x = -size; y = Math.random() * H; break;
+            case 3: x = W + size; y = Math.random() * H; break;
+        }
+        enemies.push({
+            x: x, y: y,
+            r: size,
+            vx: 0, vy: 0,
+            spd: enemyBaseSpeed + Math.random() * 1.5,
+            type: (Math.random() < 0.7) ? 'chaser' : 'rusher',
+            rot: Math.random() * 6.28,
+            rv: (Math.random() - 0.5) * 0.05,
+            col: (Math.random() < 0.5) ? '#4a90d9' : '#d94a4a'
+        });
+    }
+
+    function updateEnemies() {
+        for (var i = 0; i < enemies.length; i++) {
+            var e = enemies[i];
+            var dx = px - e.x;
+            var dy = py - e.y;
+            var dist = Math.sqrt(dx*dx + dy*dy);
+            if (dist > 0.5) {
+                var f = (e.type === 'rusher') ? 3.5 : 1.5;
+                e.vx += (dx/dist) * 0.2 * f;
+                e.vy += (dy/dist) * 0.2 * f;
+            }
+            var maxS = (e.type === 'rusher') ? e.spd * 2 : e.spd;
+            var s = Math.sqrt(e.vx*e.vx + e.vy*e.vy);
+            if (s > maxS) { e.vx = (e.vx/s)*maxS; e.vy = (e.vy/s)*maxS; }
+            e.x += e.vx;
+            e.y += e.vy;
+            e.rot += e.rv;
+        }
+    }
+
+    function drawEnemy(e) {
+        ctx.save();
+        ctx.translate(e.x, e.y);
+        ctx.rotate(e.rot);
+        // body
+        ctx.fillStyle = e.col;
+        ctx.beginPath(); ctx.roundRect(-e.r*0.7, -e.r, e.r*1.4, e.r*2, e.r*0.3); ctx.fill();
+        // head
+        ctx.fillStyle = '#f0d0b0';
+        ctx.beginPath(); ctx.arc(0, -e.r*0.8, e.r*0.6, 0, Math.PI*2); ctx.fill();
+        // angry eyes
+        ctx.fillStyle = '#222';
+        ctx.beginPath(); ctx.arc(-e.r*0.25, -e.r*0.9, e.r*0.15, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(e.r*0.25, -e.r*0.9, e.r*0.15, 0, Math.PI*2); ctx.fill();
+        // brows
+        ctx.strokeStyle = '#222'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-e.r*0.5, -e.r*1.15); ctx.lineTo(-e.r*0.15, -e.r*1.05); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(e.r*0.5, -e.r*1.15); ctx.lineTo(e.r*0.15, -e.r*1.05); ctx.stroke();
+        // mouth
+        ctx.strokeStyle = '#333'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(0, -e.r*0.55, e.r*0.25, Math.PI+0.2, Math.PI*2-0.2); ctx.stroke();
+        // label
+        ctx.fillStyle = '#fff';
+        ctx.font = Math.max(8, e.r*0.35) + 'px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText('натурал', 0, e.r*1.5);
+        ctx.restore();
+    }
+
+    /* ----- PARTICLES ----- */
+    function emitParticles(x, y, count, color) {
+        for (var i = 0; i < count; i++) {
+            var a = Math.random() * 6.28;
+            var s = Math.random() * 4 + 1;
+            particles.push({
+                x: x, y: y,
+                vx: Math.cos(a)*s, vy: Math.sin(a)*s - 1,
+                life: 30 + Math.random()*30, maxLife: 60,
+                r: Math.random()*3 + 1,
+                col: color
+            });
+        }
+    }
+
+    /* ----- BACKGROUND ----- */
+    function drawBG() {
+        // sky gradient
+        var g = ctx.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, '#f8c8d8');
+        g.addColorStop(0.35, '#fce4d6');
+        g.addColorStop(0.6, '#d4e8c0');
+        g.addColorStop(1, '#95d090');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+
+        // clouds
+        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+        var cbase = Date.now() / 25000;
+        for (var i = 0; i < 5; i++) {
+            var cx = ((i*140 + cbase*50) % (W + 100)) - 50;
+            var cy = 15 + i*28 + Math.sin(i*2)*12;
+            ctx.beginPath(); ctx.ellipse(cx, cy, 38, 12, 0, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(cx+18, cy-7, 26, 10, 0, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(cx-16, cy+2, 22, 8, 0, 0, Math.PI*2); ctx.fill();
+        }
+
+        // ground
+        ctx.fillStyle = '#6abf5e'; ctx.fillRect(0, H-28, W, 28);
+        ctx.fillStyle = '#5aae4e'; ctx.fillRect(0, H-28, W, 3);
+
+        // buildings
+        ctx.fillStyle = 'rgba(170,150,130,0.2)';
+        for (var i = 0; i < 8; i++) {
+            var bx = i * (W/7);
+            var bw = 18 + Math.sin(i*3)*14;
+            var bh = 35 + Math.sin(i*5)*25;
+            ctx.fillRect(bx, H-28-bh, bw, bh);
+            ctx.fillStyle = 'rgba(255,220,100,0.12)';
+            for (var wy = 4; wy < bh-8; wy += 10) {
+                for (var wx = 3; wx < bw-3; wx += 7) {
+                    ctx.fillRect(bx+wx, H-28-bh+wy, 3, 5);
+                }
+            }
+            ctx.fillStyle = 'rgba(170,150,130,0.2)';
+        }
+
+        // sparkles
+        for (var i = 0; i < sparkles.length; i++) {
+            var s = sparkles[i];
+            s.y -= s.sp;
+            if (s.y < -5) { s.y = H+5; s.x = Math.random()*W; }
+            ctx.fillStyle = 'rgba(255,255,200,' + s.a + ')';
+            ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI*2); ctx.fill();
+        }
+    }
+
+    /* ----- GAME LOOP ----- */
+    function loop() {
+        if (!gameRunning) return;
+
+        drawBG();
+
+        // spawn
+        spawnTimer++;
+        var rate = Math.max(15, 80 - difficulty * 5);
+        if (spawnTimer > rate) {
+            spawnEnemy();
+            if (difficulty > 4 && Math.random() < 0.25) spawnEnemy();
+            if (difficulty > 8 && Math.random() < 0.15) spawnEnemy();
+            spawnTimer = 0;
+        }
+
+        updateEnemies();
+        difficulty = 1 + score * 0.012;
+        enemyBaseSpeed = 1.5 + score * 0.012;
+
+        // collision
+        var hit = false;
+        for (var i = 0; i < enemies.length; i++) {
+            var e = enemies[i];
+            var dx = e.x - px;
+            var dy = e.y - py;
+            if (dx*dx + dy*dy < (e.r + pw*0.35)*(e.r + pw*0.35)) {
+                hit = true; break;
+            }
+        }
+
+        // cleanup
+        var alive = [];
+        for (var i = 0; i < enemies.length; i++) {
+            var e = enemies[i];
+            if (e.x > -e.r*3 && e.x < W+e.r*3 && e.y > -e.r*3 && e.y < H+e.r*3) {
+                alive.push(e);
+            }
+        }
+        enemies = alive;
+
+        score += 0.05;
+        hudScore.textContent = 'Счёт: ' + Math.floor(score);
+
+        /* --- MOVEMENT --- */
+        var moveSpeed = 6;
+
+        // keyboard
+        var kL = keys['ArrowLeft'] || keys['a'] || keys['A'];
+        var kR = keys['ArrowRight'] || keys['d'] || keys['D'];
+        var kU = keys['ArrowUp'] || keys['w'] || keys['W'];
+        var kD = keys['ArrowDown'] || keys['s'] || keys['S'];
+
+        if (kL) { px -= moveSpeed; pointerActive = false; }
+        if (kR) { px += moveSpeed; pointerActive = false; }
+        if (kU) { py -= moveSpeed; pointerActive = false; }
+        if (kD) { py += moveSpeed; pointerActive = false; }
+
+        // pointer
+        if (pointerActive) {
+            var dx = pointerX - px;
+            var dy = pointerY - py;
+            if (Math.abs(dx) > 3) px += dx * 0.3;
+            else px = pointerX;
+            if (Math.abs(dy) > 3) py += dy * 0.3;
+            else py = pointerY;
+        }
+
+        // bounds
+        var hw = pw/2, hh = ph/2;
+        if (px < hw) px = hw;
+        if (px > W - hw) px = W - hw;
+        if (py < hh) py = hh;
+        if (py > H - hh) py = H - hh;
+
+        // draw enemies
+        for (var i = 0; i < enemies.length; i++) drawEnemy(enemies[i]);
+
+        // draw player
+        drawPlayer(px, py);
+
+        // particles
+        for (var i = 0; i < particles.length; i++) {
+            var p = particles[i];
+            p.x += p.vx; p.y += p.vy; p.vy += 0.05; p.life--;
+            ctx.globalAlpha = p.life / p.maxLife;
+            ctx.fillStyle = p.col;
+            ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        var aliveP = [];
+        for (var i = 0; i < particles.length; i++) {
+            if (particles[i].life > 0) aliveP.push(particles[i]);
+        }
+        particles = aliveP;
+
+        if (hit) {
+            gameRunning = false;
+            emitParticles(px, py, 30, '#ff69b4');
+            emitParticles(px, py, 15, '#fff');
+            saveScore();
+            document.getElementById('finalScore').textContent = Math.floor(score);
+            document.getElementById('bestScore').textContent = bestScore;
+            setTimeout(function() { showScreen('gameOverScreen'); }, 300);
+            return;
+        }
+
+        frameId = requestAnimationFrame(loop);
+    }
+
+    async function saveScore() {
+        var s = Math.floor(score);
+        var r = await api('/api/score', { method: 'POST', body: JSON.stringify({ score: s }) });
+        if (r.ok && s > bestScore) bestScore = s;
+    }
+
+    function startGame() {
+        if (frameId) cancelAnimationFrame(frameId);
+        resize();
+        initGame();
+        pointerX = px; pointerY = py;
+        ui.classList.remove('active');
+        var screens = document.querySelectorAll('.screen');
+        for (var i = 0; i < screens.length; i++) screens[i].classList.remove('visible');
+        hud.classList.add('visible');
+        hudBest.textContent = 'Рекорд: ' + bestScore;
+        frameId = requestAnimationFrame(loop);
+    }
+
+    /* ----- POLYFILL ----- */
+    if (!CanvasRenderingContext2D.prototype.roundRect) {
+        CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, radii) {
+            var r = typeof radii === 'number' ? radii : (radii || 0);
+            this.moveTo(x+r, y);
+            this.arcTo(x+w, y, x+w, y+h, r);
+            this.arcTo(x+w, y+h, x, y+h, r);
+            this.arcTo(x, y+h, x, y, r);
+            this.arcTo(x, y, x+w, y, r);
+            return this;
+        };
+    }
+
+    /* ----- EXPORT for onclick ----- */
+    window.doRegister = doRegister;
+    window.doLogin = doLogin;
+    window.doLogout = doLogout;
+    window.showRegister = showRegister;
+    window.showLogin = showLogin;
+    window.showMenu = showMenu;
+    window.startGame = startGame;
+    window.showLeaderboard = showLeaderboard;
+
+    /* ----- BOOT ----- */
+    ctx.fillStyle = '#f8c8d8';
+    ctx.fillRect(0, 0, W, H);
+    checkAuth();
+})();
+</script>
+</body>
+</html>
